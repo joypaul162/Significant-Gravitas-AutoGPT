@@ -6,10 +6,10 @@ import logging
 import threading
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Type
 
-from pydantic import BaseModel, SecretStr
+from pydantic import BaseModel
 
 from backend.blocks.basic import Block
-from backend.data.model import APIKeyCredentials, Credentials
+from backend.data.model import Credentials
 from backend.integrations.oauth.base import BaseOAuthHandler
 from backend.integrations.providers import ProviderName
 from backend.integrations.webhooks._base import BaseWebhooksManager
@@ -54,7 +54,9 @@ class AutoRegistry:
     _oauth_credentials: Dict[str, SDKOAuthCredentials] = {}
     _webhook_managers: Dict[str, Type[BaseWebhooksManager]] = {}
     _block_configurations: Dict[Type[Block], BlockConfiguration] = {}
-    _api_key_mappings: Dict[str, str] = {}  # provider -> env_var_name
+    _api_key_mappings: Dict[str, List[Dict[str, str]]] = (
+        {}
+    )  # provider -> list of {env_var: str, title: str}
 
     @classmethod
     def register_provider(cls, provider: "Provider") -> None:
@@ -98,25 +100,24 @@ class AutoRegistry:
             cls._default_credentials.extend(provider.default_credentials)
 
     @classmethod
-    def register_api_key(cls, provider: str, env_var_name: str) -> None:
+    def register_api_key(cls, provider: str, env_var_name: str, title: str) -> None:
         """Register an environment variable as an API key for a provider."""
         with cls._lock:
-            cls._api_key_mappings[provider] = env_var_name
+            # Initialize list if not exists
+            if provider not in cls._api_key_mappings:
+                cls._api_key_mappings[provider] = []
 
-            # Dynamically check if the env var exists and create credential
-            import os
+            # Add the new API key mapping
+            cls._api_key_mappings[provider].append(
+                {"env_var": env_var_name, "title": title}
+            )
+            # Note: Credentials are now handled by ProviderBuilder, not here
 
-            api_key = os.getenv(env_var_name)
-            if api_key:
-                credential = APIKeyCredentials(
-                    id=f"{provider}-default",
-                    provider=provider,
-                    api_key=SecretStr(api_key),
-                    title=f"Default {provider} credentials",
-                )
-                # Check if credential already exists to avoid duplicates
-                if not any(c.id == credential.id for c in cls._default_credentials):
-                    cls._default_credentials.append(credential)
+    @classmethod
+    def get_api_key_mappings(cls, provider: str) -> List[Dict[str, str]]:
+        """Get all API key mappings for a provider."""
+        with cls._lock:
+            return cls._api_key_mappings.get(provider, []).copy()
 
     @classmethod
     def get_all_credentials(cls) -> List[Credentials]:

@@ -150,15 +150,25 @@ class TestAutoRegistry:
         os.environ["TEST_API_KEY"] = "test-api-key-value"
 
         try:
-            AutoRegistry.register_api_key("test_provider", "TEST_API_KEY")
+            AutoRegistry.register_api_key(
+                "test_provider", "TEST_API_KEY", "Test API Key"
+            )
 
             # Verify the mapping is stored
-            assert AutoRegistry._api_key_mappings["test_provider"] == "TEST_API_KEY"
+            assert len(AutoRegistry._api_key_mappings["test_provider"]) == 1
+            assert (
+                AutoRegistry._api_key_mappings["test_provider"][0]["env_var"]
+                == "TEST_API_KEY"
+            )
+            assert (
+                AutoRegistry._api_key_mappings["test_provider"][0]["title"]
+                == "Test API Key"
+            )
 
             # Verify a credential was created
             all_creds = AutoRegistry.get_all_credentials()
             test_cred = next(
-                (c for c in all_creds if c.id == "test_provider-default"), None
+                (c for c in all_creds if c.id == "test_provider-test_api_key"), None
             )
             assert test_cred is not None
             assert test_cred.provider == "test_provider"
@@ -253,7 +263,7 @@ class TestAutoRegistry:
             supported_auth_types={"api_key"},
         )
         AutoRegistry.register_provider(provider)
-        AutoRegistry.register_api_key("test", "TEST_KEY")
+        AutoRegistry.register_api_key("test", "TEST_KEY", "Test Key")
 
         # Clear everything
         AutoRegistry.clear()

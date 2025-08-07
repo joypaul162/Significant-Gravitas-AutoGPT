@@ -76,14 +76,16 @@ class ProviderBuilder:
         self._supported_auth_types.add("api_key")
 
         # Register the API key mapping
-        AutoRegistry.register_api_key(self.name, env_var_name)
+        AutoRegistry.register_api_key(self.name, env_var_name, title)
 
         # Check if API key exists in environment
         api_key = os.getenv(env_var_name)
         if api_key:
+            # Use env_var_name in the ID to make it unique for multiple keys
+            credential_id = f"{self.name}-{env_var_name.lower()}"
             self._default_credentials.append(
                 APIKeyCredentials(
-                    id=f"{self.name}-default",
+                    id=credential_id,
                     provider=self.name,
                     api_key=SecretStr(api_key),
                     title=title,
@@ -101,9 +103,11 @@ class ProviderBuilder:
         settings = Settings()
         api_key = getattr(settings.secrets, settings_attr, None)
         if api_key:
+            # Use settings_attr in the ID to make it unique for multiple keys
+            credential_id = f"{self.name}-{settings_attr.lower()}"
             self._default_credentials.append(
                 APIKeyCredentials(
-                    id=f"{self.name}-default",
+                    id=credential_id,
                     provider=self.name,
                     api_key=api_key,
                     title=title,
